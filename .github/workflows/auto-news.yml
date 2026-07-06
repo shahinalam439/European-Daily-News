@@ -1,0 +1,53 @@
+name: Auto Post Trending EU News
+on:
+  schedule:
+    - cron: '0 * * * *'  # প্রতি ঘণ্টায় রান হবে
+  workflow_dispatch:     # ম্যানুয়ালি চালানোর জন্য
+
+jobs:
+  autopost:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      
+      - name: Fetch & Post Trending EU News
+        run: |
+          pip install feedparser beautifulsoup4
+          python << 'EOF'
+          import feedparser, datetime, re, json
+          from bs4 import BeautifulSoup
+          
+          # শুধু EU ট্রেন্ডিং নিউজের RSS
+          feeds = [
+            'https://feeds.euronews.com/en/europe',
+            'https://www.politico.eu/feed/',
+            'http://feeds.bbci.co.uk/news/world/europe/rss.xml'
+          ]
+          
+          trending_keywords = ['breaking','trending','eu','european','brussels','eurozone']
+          posts = []
+          
+          for url in feeds:
+              feed = feedparser.parse(url)
+              for entry in feed.entries[:3]:
+                  title = entry.title.lower()
+                  if any(k in title for k in trending_keywords):
+                      # এখানে অটো রিরাইট লজিক বসবে
+                      posts.append({
+                        'title': entry.title,
+                        'date': datetime.datetime.now().strftime('%Y-%m-%d'),
+                        'content': BeautifulSoup(entry.summary, 'html.parser').get_text()[:500]
+                      })
+          
+          # index.html এ অটো অ্যাড করার কোড এখানে যাবে
+          print(f"Found {len(posts)} trending EU posts")
+          EOF
+      
+      - name: Commit & Push
+        run: |
+          git config user.name 'Auto Bot'
+          git config user.email 'bot@users.noreply.github.com'
+          git add .
+          git commit -m "Auto: New trending EU news" || exit 0
+          git push
